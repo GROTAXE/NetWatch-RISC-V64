@@ -1,0 +1,39 @@
+[project]
+name = "NetWatch RISC-V64"
+release = "v1.0.0-rv64.1"
+license = "MIT"
+
+[upstream]
+repository = "https://github.com/matthart1983/netwatch.git"
+version = "1.0.0"
+commit = "78f85143a2d43cd86c9ed4e65b48bbace4a21441"
+
+[toolchain]
+rust = "1.95.0"
+zig = "0.15.2"
+cargo_auditable = "0.7.7"
+target = "riscv64gc-unknown-linux-musl"
+zig_cpu = "baseline_rv64"
+
+[build]
+profile = "release"
+default_features = false
+features = ["ebpf"]
+static_linking = true
+strip_symbols = true
+debug_info = false
+path_remapping = true
+
+[libpcap]
+version = "1.11.1"
+source = "https://www.tcpdump.org/release/libpcap-1.11.1.tar.gz"
+source_sha256 = "7985b1d20ff82c1e384115038046e0b15034648c6f45c92e08601d4ee1b369ed"
+
+[dependencies]
+lockfile = "Cargo.lock"
+lockfile_sha256 = "6bf1cfc0e8d2577754a1fb4d9014bfe32d98254f5a4737d685f4070452824dd7"
+
+[ebpf]
+sdk_version = "0.4.1"
+sdk_commit = "b6db339f9bf94639419e45464df756bf862ea064"
+object_sha256 = "37d866f30a2af05cf8a66ca2cccb8903a7c1b4b3d024ad9cda6b3187986e2671"

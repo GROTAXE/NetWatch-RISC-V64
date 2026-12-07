@@ -1,0 +1,76 @@
+name: Repository CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          persist-credentials: false
+
+      - name: Shell syntax
+        run: |
+          set -euo pipefail
+          for script in scripts/*.sh tests/*.sh; do
+            bash -n "$script"
+            echo "$script: PASS"
+          done
+
+      - name: Compiler wrapper regression tests
+        run: python3 tests/test-toolchain.py
+
+      - name: Required documentation
+        run: |
+          set -euo pipefail
+          for doc in README.md LICENSE NOTICE SECURITY.md \
+            CHANGELOG.md CONTRIBUTING.md \
+            THIRD-PARTY-NOTICES.md SOURCE-CODE-NOTICE.md \
+            docs/BUILD.md docs/INSTALL.md \
+            docs/COMPATIBILITY.md docs/BENCHMARKS.md \
+            docs/VALIDATION.md; do
+            test -s "$doc"
+            echo "$doc: PASS"
+          done
+
+      - name: Dependency lock and license inventory
+        run: |
+          python3 - <<'PY'
+          import json
+          import tomllib
+          import hashlib
+          from pathlib import Path
+
+          config = tomllib.loads(Path("build-lock.toml").read_text())
+          lock = Path("Cargo.lock").read_bytes()
+          digest = hashlib.sha256(lock).hexdigest()
+
+          assert digest == config["dependencies"]["lockfile_sha256"]
+
+          inventory = json.loads(
+              Path("license-inventory.json").read_text()
+          )
+
+          assert len(inventory["packages"]) == 282
+          root = Path.cwd()
+
+          for package in inventory["packages"]:
+              assert package["license_materials"]
+              for name in package["license_materials"]:
+                  path = root / name
+                  assert path.resolve().is_relative_to(root)
+                  assert path.is_file()
+
+          print("Dependency lock: PASS")
+          print("License inventory: PASS")
+          PY

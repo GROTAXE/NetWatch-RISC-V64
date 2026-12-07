@@ -1,0 +1,79 @@
+name: RISC-V64 Cross Build
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cross-build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+
+    env:
+      NETWATCH_JOBS: "4"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          persist-credentials: false
+
+      - name: Install host dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential pkg-config flex bison \
+            binutils curl git python3 xz-utils file
+
+      - name: Prepare Rust toolchain
+        run: |
+          rustup toolchain install 1.95.0 --profile minimal
+          rustup target add \
+            --toolchain 1.95.0 \
+            riscv64gc-unknown-linux-musl
+          rustup run 1.95.0 cargo install cargo-auditable \
+            --version '=0.7.7' --locked
+
+      - name: Prepare verified Zig toolchain
+        run: |
+          set -euo pipefail
+
+          cd "$RUNNER_TEMP"
+
+          ARCHIVE=zig-x86_64-linux-0.15.2.tar.xz
+          URL="https://ziglang.org/download/0.15.2/$ARCHIVE"
+          SHA=02aa270f183da276e5b5920b1dac44a63f1a49e55050ebde3aecc9eb82f93239
+
+          curl --fail --location --retry 3 "$URL" -o "$ARCHIVE"
+          printf '%s  %s\n' "$SHA" "$ARCHIVE" | sha256sum -c -
+
+          tar -xJf "$ARCHIVE"
+
+          ZIG="$RUNNER_TEMP/zig-x86_64-linux-0.15.2/zig"
+          test "$("$ZIG" version)" = "0.15.2"
+
+          echo "NETWATCH_ZIG=$ZIG" >> "$GITHUB_ENV"
+
+      - name: Toolchain regression tests
+        run: python3 tests/test-toolchain.py
+
+      - name: Build preflight
+        run: ./scripts/build.sh --check
+
+      - name: Independent cross build
+        run: ./scripts/build.sh
+
+      - name: Inspect resulting executable
+        run: |
+          set -euo pipefail
+          mapfile -t binaries < <(
+            find build -path '*/dist/netwatch' -type f
+          )
+          test "${#binaries[@]}" -eq 1
+          file "${binaries[0]}"
+          readelf -h "${binaries[0]}"
+          sha256sum "${binaries[0]}"
+          echo "Cross-build validation completed."
+          echo "Release publication: NO"
