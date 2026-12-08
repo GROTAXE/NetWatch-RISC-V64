@@ -1,0 +1,5 @@
+# Third-party materials and generated inventories
+LICENSES/** linguist-vendored
+sources/** linguist-vendored
+Cargo.lock linguist-generated
+license-inventory.json linguist-generated
